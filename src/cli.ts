@@ -2813,7 +2813,7 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 		const soFar = Array.isArray(previous) ? previous : previous ? [previous] : [];
 		return [...soFar, value];
 	})
-	.option("--ref <reference>", "set references (can be used multiple times)", (value, previous) => {
+	.option("--ref <reference>", "replace all references (comma-separated or repeatable)", (value, previous) => {
 		const soFar = Array.isArray(previous) ? previous : previous ? [previous] : [];
 		return [...soFar, value];
 	})

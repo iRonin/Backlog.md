@@ -187,7 +187,10 @@ describe("CLI --ref and --doc flags", () => {
 		it("documents the incremental reference flags", async () => {
 			const result = await $`bun ${cliPath} task edit --help`.cwd(TEST_DIR).quiet();
 			const help = result.stdout.toString();
+			const normalizedHelp = help.replace(/\s+/g, " ");
 
+			expect(help).toContain("--ref <reference>");
+			expect(normalizedHelp).toContain("replace all references (comma-separated or repeatable)");
 			expect(help).toContain("--add-ref <reference>");
 			expect(help).toContain("--remove-ref <reference>");
 			expect(help).toContain("add-ref: Comma-separated strings");
