@@ -1,12 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { $ } from "bun";
 import { Core } from "../index.ts";
 import { getTestCliPath } from "./test-cli.ts";
 import { createUniqueTestDir, initializeFilesystemTestProject, safeCleanup } from "./test-utils.ts";
 
 let TEST_DIR: string;
+
+async function runCliWithInteractiveTty(cwd: string, cliPath: string, args: string[]) {
+	const entryPath = join(cwd, "interactive-cli-entry.ts");
+	await writeFile(
+		entryPath,
+		`Object.defineProperty(process.stdout, "isTTY", { configurable: true, value: true });
+Object.defineProperty(process.stdin, "isTTY", { configurable: true, value: true });
+await import(${JSON.stringify(pathToFileURL(cliPath).href)});
+`,
+	);
+	return await $`bun ${entryPath} ${args}`.cwd(cwd).quiet().nothrow();
+}
 
 describe("CLI --ref and --doc flags", () => {
 	const cliPath = getTestCliPath();
@@ -116,7 +129,7 @@ describe("CLI --ref and --doc flags", () => {
 		});
 	});
 
-	describe("task edit with --ref flag", () => {
+	describe("task edit with --ref flags", () => {
 		it("sets references on existing task", async () => {
 			await $`bun ${cliPath} task create "Feature"`.cwd(TEST_DIR).quiet();
 
@@ -137,6 +150,48 @@ describe("CLI --ref and --doc flags", () => {
 			expect(result.exitCode).toBe(0);
 			const out = result.stdout.toString();
 			expect(out).toContain("References: file1.ts, file2.ts");
+		});
+
+		it("adds references without replacing existing values in an interactive terminal", async () => {
+			await $`bun ${cliPath} task create "Feature" --ref file1.ts --ref file2.ts`.cwd(TEST_DIR).quiet();
+
+			const result = await runCliWithInteractiveTty(TEST_DIR, cliPath, [
+				"task",
+				"edit",
+				"1",
+				"--add-ref",
+				"file2.ts",
+				"--add-ref",
+				"file3.ts,file4.ts",
+			]);
+
+			expect(result.exitCode).toBe(0);
+			expect(result.stdout.toString()).toContain("Updated task TASK-1");
+			const task = await new Core(TEST_DIR).filesystem.loadTask("task-1");
+			expect(task?.references).toEqual(["file1.ts", "file2.ts", "file3.ts", "file4.ts"]);
+		});
+
+		it("removes only matching references and leaves the rest", async () => {
+			await $`bun ${cliPath} task create "Feature" --ref keep1.ts --ref remove.ts --ref keep2.ts`.cwd(TEST_DIR).quiet();
+
+			const result = await $`bun ${cliPath} task edit 1 --remove-ref remove.ts --remove-ref missing.ts --plain`
+				.cwd(TEST_DIR)
+				.quiet();
+
+			expect(result.exitCode).toBe(0);
+			expect(result.stdout.toString()).toContain("References: keep1.ts, keep2.ts");
+			const task = await new Core(TEST_DIR).filesystem.loadTask("task-1");
+			expect(task?.references).toEqual(["keep1.ts", "keep2.ts"]);
+		});
+
+		it("documents the incremental reference flags", async () => {
+			const result = await $`bun ${cliPath} task edit --help`.cwd(TEST_DIR).quiet();
+			const help = result.stdout.toString();
+
+			expect(help).toContain("--add-ref <reference>");
+			expect(help).toContain("--remove-ref <reference>");
+			expect(help).toContain("add-ref: Comma-separated strings");
+			expect(help).toContain("remove-ref: Comma-separated strings");
 		});
 	});
 

@@ -467,6 +467,8 @@ function hasEditFieldFlags(options: Record<string, unknown>): boolean {
 			options.dep !== undefined ||
 			options.clearDeps ||
 			options.ref !== undefined ||
+			options.addRef !== undefined ||
+			options.removeRef !== undefined ||
 			options.doc !== undefined ||
 			options.modifiedFile !== undefined,
 	);
@@ -2674,6 +2676,16 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 			type: "Boolean",
 			description: "Remove all task dependencies; cannot combine with dependency flags",
 		},
+		{
+			name: "add-ref",
+			type: "Comma-separated strings",
+			description: "Add references; repeat --add-ref or use ref1,ref2",
+		},
+		{
+			name: "remove-ref",
+			type: "Comma-separated strings",
+			description: "Remove references; repeat --remove-ref or use ref1,ref2",
+		},
 		{ name: "plan", type: "Markdown", description: "Replacement implementation plan" },
 		{
 			name: "append-plan",
@@ -2805,6 +2817,16 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 		const soFar = Array.isArray(previous) ? previous : previous ? [previous] : [];
 		return [...soFar, value];
 	})
+	.option(
+		"--add-ref <reference>",
+		"add references without replacing existing references (comma-separated or repeatable)",
+		createMultiValueAccumulator(),
+	)
+	.option(
+		"--remove-ref <reference>",
+		"remove references without replacing others (comma-separated or repeatable)",
+		createMultiValueAccumulator(),
+	)
 	.option(
 		"--modified-file <path>",
 		"set modified file paths from project root (can be used multiple times)",
@@ -3037,6 +3059,8 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 		const dependencyValues = combinedDependencies.length > 0 ? normalizeDependencies(combinedDependencies) : undefined;
 
 		const normalizedReferences = parseDelimitedStringList(options.ref);
+		const normalizedAddReferences = parseDelimitedStringList(options.addRef);
+		const normalizedRemoveReferences = parseDelimitedStringList(options.removeRef);
 		const normalizedDocumentation = parseDelimitedStringList(options.doc);
 		const normalizedModifiedFiles = parseDelimitedStringList(options.modifiedFile);
 
@@ -3089,6 +3113,12 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 		}
 		if (normalizedReferences && normalizedReferences.length > 0) {
 			editArgs.references = normalizedReferences;
+		}
+		if (normalizedAddReferences && normalizedAddReferences.length > 0) {
+			editArgs.addReferences = normalizedAddReferences;
+		}
+		if (normalizedRemoveReferences && normalizedRemoveReferences.length > 0) {
+			editArgs.removeReferences = normalizedRemoveReferences;
 		}
 		if (normalizedDocumentation && normalizedDocumentation.length > 0) {
 			editArgs.documentation = normalizedDocumentation;
