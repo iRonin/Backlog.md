@@ -33,6 +33,11 @@ describe("formatTuiTitle", () => {
 			expect(formatTuiTitle(projectName, "Board", "Backlog Board")).toBe("Backlog Board");
 		}
 	});
+
+	it("removes terminal control characters from configured project names", () => {
+		expect(formatTuiTitle("\u0007Apollo\u001b", "Board", "Backlog Board")).toBe("Apollo - Board");
+		expect(formatTuiTitle("\u001bUntitled Project\u009d", "Board", "Backlog Board")).toBe("Backlog Board");
+	});
 });
 
 describe("preserveTerminalTitle", () => {
@@ -105,7 +110,7 @@ describe("project-aware board chrome", () => {
 
 		let screen: TestScreen | undefined;
 		try {
-			screen = configureTestScreen(createScreen({ smartCSR: false, title: "Shell title" }));
+			screen = configureTestScreen(createScreen({ smartCSR: false }));
 			const board = renderBoardTui([task], ["To Do", "Done"], "horizontal", 20, {
 				projectName: "Apollo",
 				screen,

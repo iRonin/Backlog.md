@@ -14,9 +14,20 @@ type ErrorConstructor = new () => unknown;
 const DEFAULT_PROJECT_NAME = "Untitled Project";
 const PUSH_TERMINAL_TITLE = "\u001b[22;0t";
 const POP_TERMINAL_TITLE = "\u001b[23;0t";
+const titlePreservedScreens = new WeakSet<object>();
+
+function stripTerminalControlCharacters(value: string): string {
+	let sanitized = "";
+	for (const character of value) {
+		const codePoint = character.codePointAt(0);
+		if (codePoint === undefined || codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f)) continue;
+		sanitized += character;
+	}
+	return sanitized;
+}
 
 export function resolveTuiProjectName(projectName: string | null | undefined): string | null {
-	const normalizedProjectName = projectName?.trim();
+	const normalizedProjectName = projectName ? stripTerminalControlCharacters(projectName).trim() : "";
 	if (!normalizedProjectName || normalizedProjectName.toLowerCase() === DEFAULT_PROJECT_NAME.toLowerCase()) {
 		return null;
 	}
@@ -25,7 +36,10 @@ export function resolveTuiProjectName(projectName: string | null | undefined): s
 
 export function formatTuiTitle(projectName: string | null | undefined, title: string, fallbackTitle = title): string {
 	const normalizedProjectName = resolveTuiProjectName(projectName);
-	return normalizedProjectName ? `${normalizedProjectName} - ${title}` : fallbackTitle;
+	const safeTitle = stripTerminalControlCharacters(title);
+	return normalizedProjectName
+		? `${normalizedProjectName} - ${safeTitle}`
+		: stripTerminalControlCharacters(fallbackTitle);
 }
 
 type TerminalTitleProgram = {
@@ -42,6 +56,20 @@ export function preserveTerminalTitle(program: TerminalTitleProgram): () => void
 		program.flush();
 		program.write(POP_TERMINAL_TITLE);
 	};
+}
+
+export function applyTuiTitle(screen: ScreenInterface, title: string): void {
+	if (!titlePreservedScreens.has(screen)) {
+		const restoreTitle = preserveTerminalTitle(screen.program as unknown as TerminalTitleProgram);
+		try {
+			(screen as ScreenInterface & { once(event: string, listener: () => void): void }).once("destroy", restoreTitle);
+			titlePreservedScreens.add(screen);
+		} catch (error) {
+			restoreTitle();
+			throw error;
+		}
+	}
+	screen.title = stripTerminalControlCharacters(title);
 }
 
 function constructError(value: unknown): Error | undefined {
@@ -119,18 +147,16 @@ export function addScrollKeys(
 }
 
 export function createScreen(options: Partial<ScreenOptions> = {}): ScreenInterface {
-	const program: ProgramInterface = options.program ?? createProgram({ tput: false });
-	const restoreTitle =
-		typeof options.title === "string" ? preserveTerminalTitle(program as unknown as TerminalTitleProgram) : null;
-	let screen: ScreenInterface;
-	try {
-		screen = blessedScreen({ smartCSR: true, fullUnicode: true, ...options, program });
-	} catch (error) {
-		restoreTitle?.();
-		throw error;
-	}
-	if (restoreTitle) {
-		(screen as ScreenInterface & { once(event: string, listener: () => void): void }).once("destroy", restoreTitle);
+	const { title, program: suppliedProgram, ...screenOptions } = options;
+	const program: ProgramInterface = suppliedProgram ?? createProgram({ tput: false });
+	const screen = blessedScreen({ smartCSR: true, fullUnicode: true, ...screenOptions, program });
+	if (typeof title === "string") {
+		try {
+			applyTuiTitle(screen, title);
+		} catch (error) {
+			screen.destroy();
+			throw error;
+		}
 	}
 
 	if (process.env.DEBUG) {

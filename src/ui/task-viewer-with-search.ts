@@ -42,7 +42,7 @@ import { createLoadingScreen } from "./loading.ts";
 import { formatStatusWithIcon, getStatusColor, wrapStatusColor } from "./status-icon.ts";
 import { completeTaskFromTui, formatTaskCompletionBlockedMessage } from "./task-lifecycle.ts";
 import { formatTaskTypeBadge } from "./task-type.ts";
-import { addScrollKeys, createScreen, formatTuiTitle } from "./tui.ts";
+import { addScrollKeys, applyTuiTitle, createScreen, formatTuiTitle } from "./tui.ts";
 
 function getPriorityDisplay(priority?: string): string {
 	switch (normalizePriorityValue(priority)) {
@@ -1016,7 +1016,7 @@ export async function viewTaskEnhanced(
 		};
 
 		if (noResultsMessage) {
-			screen.title = taskListTitle();
+			applyTuiTitle(screen, taskListTitle());
 
 			headerDetailBox = box({
 				parent: detailPane,
@@ -1053,7 +1053,7 @@ export async function viewTaskEnhanced(
 			return;
 		}
 
-		screen.title = formatTuiTitle(projectName, `Task ${currentSelectedTask.id} - ${currentSelectedTask.title}`);
+		applyTuiTitle(screen, formatTuiTitle(projectName, `Task ${currentSelectedTask.id} - ${currentSelectedTask.title}`));
 
 		const detailContent = generateDetailContent(currentSelectedTask, resolveMilestoneLabel, dateFormat);
 

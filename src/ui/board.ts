@@ -33,7 +33,7 @@ import {
 	resolveSearchExitTargetIndex,
 	shouldMoveFromListBoundaryToSearch,
 } from "./task-viewer-with-search.ts";
-import { createScreen, formatTuiTitle } from "./tui.ts";
+import { applyTuiTitle, createScreen, formatTuiTitle } from "./tui.ts";
 import { stripBlessedFgTags } from "./utils/strip-tags.ts";
 
 export type ColumnData = {
@@ -304,7 +304,7 @@ export async function renderBoardTui(
 	await new Promise<void>((resolve) => {
 		const boardTitle = formatTuiTitle(options?.projectName, "Board", "Backlog Board");
 		const screen = options?.screen ?? createScreen({ title: boardTitle });
-		if (options?.screen) screen.title = boardTitle;
+		if (options?.screen) applyTuiTitle(screen, boardTitle);
 		const container = box({
 			parent: screen,
 			width: "100%",
