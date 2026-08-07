@@ -33,7 +33,7 @@ import {
 	resolveSearchExitTargetIndex,
 	shouldMoveFromListBoundaryToSearch,
 } from "./task-viewer-with-search.ts";
-import { createScreen } from "./tui.ts";
+import { createScreen, formatTuiTitle } from "./tui.ts";
 import { stripBlessedFgTags } from "./utils/strip-tags.ts";
 
 export type ColumnData = {
@@ -278,6 +278,7 @@ export async function renderBoardTui(
 		milestoneEntities?: Milestone[];
 		startupWarning?: string;
 		dateFormat?: string;
+		projectName?: string;
 		/** @internal Retained while the disabled entrypoint is reverted after BACK-565. */
 		createTask?: (input: TaskCreateInput) => Promise<Task>;
 		screen?: ScreenInterface;
@@ -301,7 +302,9 @@ export async function renderBoardTui(
 	}
 
 	await new Promise<void>((resolve) => {
-		const screen = options?.screen ?? createScreen({ title: "Backlog Board" });
+		const boardTitle = formatTuiTitle(options?.projectName, "Board", "Backlog Board");
+		const screen = options?.screen ?? createScreen({ title: boardTitle });
+		if (options?.screen) screen.title = boardTitle;
 		const container = box({
 			parent: screen,
 			width: "100%",
@@ -803,6 +806,7 @@ export async function renderBoardTui(
 
 		filterHeader = createFilterHeader({
 			parent: container,
+			projectName: options?.projectName,
 			statuses: [],
 			availableLabels: configuredLabels,
 			availableMilestones,

@@ -7,6 +7,7 @@ import type { BoxInterface, ScreenInterface, TextboxInterface } from "neo-neo-bb
 import { box, textbox } from "neo-neo-bblessed";
 import { formatLabelSummary } from "../../utils/label-filter.ts";
 import { NO_MILESTONE_FILTER_LABEL, NO_MILESTONE_FILTER_VALUE } from "../../utils/milestone-filter.ts";
+import { resolveTuiProjectName } from "../tui.ts";
 
 export type FilterControlId = "search" | "status" | "type" | "priority" | "labels" | "milestone";
 
@@ -21,6 +22,7 @@ export interface FilterState {
 
 export interface FilterHeaderOptions {
 	parent: BoxInterface | ScreenInterface;
+	projectName?: string;
 	statuses: string[];
 	availableLabels: string[];
 	availableMilestones: string[];
@@ -59,6 +61,11 @@ const ALL_FILTER_ITEMS: FilterItem[] = [
 
 const PADDING = 1; // Left padding inside header box
 const GAP = 2; // Gap between filter items
+
+export function formatFilterHeaderLabel(projectName: string | null | undefined): string {
+	const normalizedProjectName = resolveTuiProjectName(projectName);
+	return normalizedProjectName ? `\u00A0Filters · ${normalizedProjectName}\u00A0` : "\u00A0Filters\u00A0";
+}
 
 export function resolveSearchHorizontalNavigation(
 	textWidth: number,
@@ -169,7 +176,7 @@ export class FilterHeader {
 			height: this.currentLayout.height,
 			border: { type: "line" },
 			style: { border: { fg: "cyan" } },
-			label: "\u00A0Filters\u00A0",
+			label: formatFilterHeaderLabel(options.projectName),
 		});
 
 		this.buildElements();

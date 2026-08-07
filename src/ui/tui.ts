@@ -11,6 +11,39 @@ import { screen as blessedScreen, box, program as createProgram } from "neo-neo-
 
 type ErrorConstructor = new () => unknown;
 
+const DEFAULT_PROJECT_NAME = "Untitled Project";
+const PUSH_TERMINAL_TITLE = "\u001b[22;0t";
+const POP_TERMINAL_TITLE = "\u001b[23;0t";
+
+export function resolveTuiProjectName(projectName: string | null | undefined): string | null {
+	const normalizedProjectName = projectName?.trim();
+	if (!normalizedProjectName || normalizedProjectName.toLowerCase() === DEFAULT_PROJECT_NAME.toLowerCase()) {
+		return null;
+	}
+	return normalizedProjectName;
+}
+
+export function formatTuiTitle(projectName: string | null | undefined, title: string, fallbackTitle = title): string {
+	const normalizedProjectName = resolveTuiProjectName(projectName);
+	return normalizedProjectName ? `${normalizedProjectName} - ${title}` : fallbackTitle;
+}
+
+type TerminalTitleProgram = {
+	write(text: string): unknown;
+	flush(): void;
+};
+
+export function preserveTerminalTitle(program: TerminalTitleProgram): () => void {
+	program.write(PUSH_TERMINAL_TITLE);
+	let restored = false;
+	return () => {
+		if (restored) return;
+		restored = true;
+		program.flush();
+		program.write(POP_TERMINAL_TITLE);
+	};
+}
+
 function constructError(value: unknown): Error | undefined {
 	if (typeof value !== "function") {
 		return undefined;
@@ -86,8 +119,19 @@ export function addScrollKeys(
 }
 
 export function createScreen(options: Partial<ScreenOptions> = {}): ScreenInterface {
-	const program: ProgramInterface = createProgram({ tput: false });
-	const screen = blessedScreen({ smartCSR: true, program, fullUnicode: true, ...options });
+	const program: ProgramInterface = options.program ?? createProgram({ tput: false });
+	const restoreTitle =
+		typeof options.title === "string" ? preserveTerminalTitle(program as unknown as TerminalTitleProgram) : null;
+	let screen: ScreenInterface;
+	try {
+		screen = blessedScreen({ smartCSR: true, fullUnicode: true, ...options, program });
+	} catch (error) {
+		restoreTitle?.();
+		throw error;
+	}
+	if (restoreTitle) {
+		(screen as ScreenInterface & { once(event: string, listener: () => void): void }).once("destroy", restoreTitle);
+	}
 
 	if (process.env.DEBUG) {
 		const tputColors = (screen as unknown as { tput?: { colors?: number } }).tput?.colors;
