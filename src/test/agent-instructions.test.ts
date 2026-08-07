@@ -330,6 +330,7 @@ describe("addAgentInstructions", () => {
 
 		expect(section).toContain("backlog task edit 42 --add-ref src/api.ts");
 		expect(section).toContain("backlog task edit 42 --remove-ref obsolete-reference");
+		expect(section).toContain("backlog task edit 42 --clear-refs");
 		expect(section).toContain("Replace all references");
 		expect(section).not.toMatch(/\| Add references\s+\| `backlog task edit 42 --ref/);
 	});

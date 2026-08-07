@@ -184,6 +184,52 @@ describe("CLI --ref and --doc flags", () => {
 			expect(task?.references).toEqual(["keep1.ts", "keep2.ts"]);
 		});
 
+		it("clears references in an interactive terminal", async () => {
+			await $`bun ${cliPath} task create "Feature" --ref keep1.ts --ref keep2.ts`.cwd(TEST_DIR).quiet();
+
+			const result = await runCliWithInteractiveTty(TEST_DIR, cliPath, ["task", "edit", "1", "--clear-refs"]);
+
+			expect(result.exitCode).toBe(0);
+			expect(result.stdout.toString()).toContain("Updated task TASK-1");
+			const task = await new Core(TEST_DIR).filesystem.loadTask("task-1");
+			expect(task?.references).toEqual([]);
+		});
+
+		it("rejects empty and conflicting reference edits without changing references", async () => {
+			await $`bun ${cliPath} task create "Feature" --ref keep1.ts --ref keep2.ts`.cwd(TEST_DIR).quiet();
+
+			for (const args of [
+				["--ref", ""],
+				["--add-ref", ""],
+				["--remove-ref", ""],
+				["--add-ref", "", "--add-ref", "new.ts"],
+			]) {
+				const result = await $`bun ${[cliPath, "task", "edit", "1", ...args]}`.cwd(TEST_DIR).quiet().nothrow();
+				expect(result.exitCode).toBe(1);
+				expect(result.stderr.toString()).toContain(
+					"Cannot use an empty value with --ref, --add-ref, or --remove-ref. Use --clear-refs to remove all task references.",
+				);
+			}
+
+			for (const args of [
+				["--ref", "replacement.ts"],
+				["--add-ref", "new.ts"],
+				["--remove-ref", "keep1.ts"],
+			]) {
+				const result = await $`bun ${[cliPath, "task", "edit", "1", "--clear-refs", ...args]}`
+					.cwd(TEST_DIR)
+					.quiet()
+					.nothrow();
+				expect(result.exitCode).toBe(1);
+				expect(result.stderr.toString()).toContain(
+					"Cannot combine --clear-refs with --ref, --add-ref, or --remove-ref. Use --clear-refs by itself.",
+				);
+			}
+
+			const task = await new Core(TEST_DIR).filesystem.loadTask("task-1");
+			expect(task?.references).toEqual(["keep1.ts", "keep2.ts"]);
+		});
+
 		it("documents the incremental reference flags", async () => {
 			const result = await $`bun ${cliPath} task edit --help`.cwd(TEST_DIR).quiet();
 			const help = result.stdout.toString();
@@ -193,8 +239,10 @@ describe("CLI --ref and --doc flags", () => {
 			expect(normalizedHelp).toContain("replace all references (comma-separated or repeatable)");
 			expect(help).toContain("--add-ref <reference>");
 			expect(help).toContain("--remove-ref <reference>");
+			expect(help).toContain("--clear-refs");
 			expect(help).toContain("add-ref: Comma-separated strings");
 			expect(help).toContain("remove-ref: Comma-separated strings");
+			expect(help).toContain("clear-refs: Boolean");
 		});
 	});
 

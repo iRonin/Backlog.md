@@ -89,9 +89,13 @@ export function buildTaskUpdateInput(args: TaskEditArgs): TaskUpdateInput {
 		}
 	}
 
-	const references = sanitizeStringArray(args.references);
-	if (references) {
-		updateInput.references = references;
+	if (args.references !== undefined) {
+		const references = sanitizeStringArray(args.references);
+		if (references) {
+			updateInput.references = references;
+		} else if (args.references.length === 0) {
+			updateInput.references = [];
+		}
 	}
 
 	const addReferences = sanitizeStringArray(args.addReferences);

@@ -64,6 +64,7 @@ Use CLI commands for Backlog changes:
 - Update: `backlog task edit {{TASK_ID:123}} ...`
 - Add one reference without replacing existing values: `backlog task edit {{TASK_ID:123}} --add-ref https://example.com/issue/123`
 - Remove one reference without changing the others: `backlog task edit {{TASK_ID:123}} --remove-ref obsolete-reference`
+- Clear every reference explicitly: `backlog task edit {{TASK_ID:123}} --clear-refs`
 - Replace every reference only when intentional: `--ref` replaces the whole references array
 - Create docs: `backlog doc create "Title"`
 - Update docs: `backlog doc update doc-1 --content "Markdown"`

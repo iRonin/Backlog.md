@@ -469,6 +469,7 @@ function hasEditFieldFlags(options: Record<string, unknown>): boolean {
 			options.ref !== undefined ||
 			options.addRef !== undefined ||
 			options.removeRef !== undefined ||
+			options.clearRefs ||
 			options.doc !== undefined ||
 			options.modifiedFile !== undefined,
 	);
@@ -2686,6 +2687,11 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 			type: "Comma-separated strings",
 			description: "Remove references; repeat --remove-ref or use ref1,ref2",
 		},
+		{
+			name: "clear-refs",
+			type: "Boolean",
+			description: "Remove all task references; cannot combine with reference flags",
+		},
 		{ name: "plan", type: "Markdown", description: "Replacement implementation plan" },
 		{
 			name: "append-plan",
@@ -2827,6 +2833,7 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 		"remove references without replacing others (comma-separated or repeatable)",
 		createMultiValueAccumulator(),
 	)
+	.option("--clear-refs", "remove all task references (cannot combine with --ref, --add-ref, or --remove-ref)")
 	.option(
 		"--modified-file <path>",
 		"set modified file paths from project root (can be used multiple times)",
@@ -3058,6 +3065,24 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 		}
 		const dependencyValues = combinedDependencies.length > 0 ? normalizeDependencies(combinedDependencies) : undefined;
 
+		const referenceOptionValues = [
+			...toStringArray(options.ref),
+			...toStringArray(options.addRef),
+			...toStringArray(options.removeRef),
+		];
+		if (options.clearRefs && referenceOptionValues.length > 0) {
+			console.error("Cannot combine --clear-refs with --ref, --add-ref, or --remove-ref. Use --clear-refs by itself.");
+			process.exitCode = 1;
+			return;
+		}
+		if (referenceOptionValues.some((value) => parseDelimitedStringList([value]) === undefined)) {
+			console.error(
+				"Cannot use an empty value with --ref, --add-ref, or --remove-ref. Use --clear-refs to remove all task references.",
+			);
+			process.exitCode = 1;
+			return;
+		}
+
 		const normalizedReferences = parseDelimitedStringList(options.ref);
 		const normalizedAddReferences = parseDelimitedStringList(options.addRef);
 		const normalizedRemoveReferences = parseDelimitedStringList(options.removeRef);
@@ -3113,6 +3138,8 @@ addHelpSchema(taskCmd.command("edit [taskId]"), {
 		}
 		if (normalizedReferences && normalizedReferences.length > 0) {
 			editArgs.references = normalizedReferences;
+		} else if (options.clearRefs) {
+			editArgs.references = [];
 		}
 		if (normalizedAddReferences && normalizedAddReferences.length > 0) {
 			editArgs.addReferences = normalizedAddReferences;
