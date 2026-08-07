@@ -62,6 +62,9 @@ Use CLI commands for Backlog changes:
 - Search: `backlog search "query" --plain`
 - List with task filters: `backlog task list --status "<active status>" --assignee @your-name --labels backend --search "auth" --limit 20 --plain`
 - Update: `backlog task edit {{TASK_ID:123}} ...`
+- Add one reference without replacing existing values: `backlog task edit {{TASK_ID:123}} --add-ref https://example.com/issue/123`
+- Remove one reference without changing the others: `backlog task edit {{TASK_ID:123}} --remove-ref obsolete-reference`
+- Replace every reference only when intentional: `--ref` replaces the whole references array
 - Create docs: `backlog doc create "Title"`
 - Update docs: `backlog doc update doc-1 --content "Markdown"`
 

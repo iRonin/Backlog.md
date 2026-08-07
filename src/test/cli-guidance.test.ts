@@ -140,6 +140,9 @@ describe("CLI Integration", () => {
 			expect(taskExecution).toContain(
 				'backlog task list --status "<active status>" --assignee @your-name --labels backend --search "auth" --limit 20 --plain',
 			);
+			expect(taskExecution).toContain("backlog task edit BACK-123 --add-ref https://example.com/issue/123");
+			expect(taskExecution).toContain("backlog task edit BACK-123 --remove-ref obsolete-reference");
+			expect(taskExecution).toContain("`--ref` replaces the whole references array");
 			expect(taskExecution).toContain('backlog task edit BACK-123 -s "<active status>" -a @your-name');
 			expect(taskExecution).not.toContain('backlog task edit BACK-123 -s "In Progress" -a @your-name');
 			expect(taskExecution).toContain(

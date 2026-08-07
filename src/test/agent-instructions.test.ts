@@ -324,6 +324,16 @@ describe("addAgentInstructions", () => {
 		expect(section).toContain("Backlog.md cannot recover the original text after the shell has already executed it");
 	});
 
+	it("agent guidelines distinguish incremental and replacement reference edits", async () => {
+		const guideline = await _loadAgentGuideline(AGENT_GUIDELINES);
+		const section = guideline.match(/### Task Content[\s\S]*?(?=\n### |\n## |$)/)?.[0] ?? "";
+
+		expect(section).toContain("backlog task edit 42 --add-ref src/api.ts");
+		expect(section).toContain("backlog task edit 42 --remove-ref obsolete-reference");
+		expect(section).toContain("Replace all references");
+		expect(section).not.toMatch(/\| Add references\s+\| `backlog task edit 42 --ref/);
+	});
+
 	// BACK-431 / issue #595: option help text must not advertise shell forms that AI
 	// agent sandboxes reject. Help text is what `--help` surfaces and what agents echo
 	// when reasoning about how to call the CLI.
